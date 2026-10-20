@@ -3,6 +3,8 @@ import SwiftUI
 struct HUDView: View {
     let dbValue: String
     let rawValue: Double
+    /// Output label, e.g. "MAIN OUT", "SPEAKER B" or a TotalMix channel name.
+    let label: String
     let theme: HUDTheme
     let port: Int
     
@@ -30,10 +32,13 @@ struct HUDView: View {
                 .padding(.top, 10)
 
                 VStack(spacing: 0) {
-                    Text("MAIN OUT")
+                    Text(label)
                         .font(.custom("Michroma", size: 12))
                         .tracking(2.0)
                         .foregroundColor(theme.foreground.opacity(0.5))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .padding(.horizontal, 10)
                         .padding(.top, 6)
                     
                     Text(dbValue)

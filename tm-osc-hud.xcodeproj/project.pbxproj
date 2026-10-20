@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		B8B1C4C42F9F6F1D006ED1FE /* Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = B8B1C4C22F9F6F18006ED1FE /* Info.plist */; };
+		B8D616273087DE8C00593E05 /* TotalMixOutputs.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8D616263087DE8C00593E05 /* TotalMixOutputs.swift */; };
+		B8D616293087E3B200593E05 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8D616283087E3B200593E05 /* SettingsView.swift */; };
 		B8DA41012F9F444100B3E27D /* OSCKit in Frameworks */ = {isa = PBXBuildFile; productRef = B8DA41002F9F444100B3E27D /* OSCKit */; };
 		B8DA41032F9F444100B3E27D /* OSCKitCore in Frameworks */ = {isa = PBXBuildFile; productRef = B8DA41022F9F444100B3E27D /* OSCKitCore */; };
 		B8DA7C602FB62D96008DC172 /* OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = B8DA7C5C2FB62D96008DC172 /* OFL.txt */; };
@@ -22,6 +24,8 @@
 /* Begin PBXFileReference section */
 		B81E6C5F2FB083B700C050E3 /* Readme.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Readme.md; sourceTree = "<group>"; };
 		B8B1C4C22F9F6F18006ED1FE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B8D616263087DE8C00593E05 /* TotalMixOutputs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TotalMixOutputs.swift; sourceTree = "<group>"; };
+		B8D616283087E3B200593E05 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		B8DA40ED2F9F40B800B3E27D /* TM-OSC-HUD.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "TM-OSC-HUD.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		B8DA7C5B2FB62D96008DC172 /* Michroma-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Michroma-Regular.ttf"; sourceTree = "<group>"; };
 		B8DA7C5C2FB62D96008DC172 /* OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = OFL.txt; sourceTree = "<group>"; };
@@ -106,6 +110,8 @@
 				B8DA7C672FB6345F008DC172 /* HUDView.swift */,
 				B8DA7C682FB6345F008DC172 /* HUDWindow.swift */,
 				B8DA7C692FB6345F008DC172 /* TMOSCHUDApp.swift */,
+				B8D616263087DE8C00593E05 /* TotalMixOutputs.swift */,
+				B8D616283087E3B200593E05 /* SettingsView.swift */,
 			);
 			path = "TM-OSC-HUD";
 			sourceTree = "<group>";
@@ -145,7 +151,7 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2630;
-				LastUpgradeCheck = 2630;
+				LastUpgradeCheck = 2710;
 				TargetAttributes = {
 					B8DA40EC2F9F40B800B3E27D = {
 						CreatedOnToolsVersion = 26.3;
@@ -196,6 +202,8 @@
 				B8DA7C6B2FB6345F008DC172 /* HUDTheme.swift in Sources */,
 				B8DA7C6C2FB6345F008DC172 /* HUDView.swift in Sources */,
 				B8DA7C6D2FB6345F008DC172 /* HUDWindow.swift in Sources */,
+				B8D616293087E3B200593E05 /* SettingsView.swift in Sources */,
+				B8D616273087DE8C00593E05 /* TotalMixOutputs.swift in Sources */,
 				B8DA7C6E2FB6345F008DC172 /* TMOSCHUDApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -237,6 +245,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -263,6 +272,7 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
@@ -302,6 +312,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -321,6 +332,7 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 			};
 			name = Release;
@@ -334,9 +346,10 @@
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_INCOMING_NETWORK_CONNECTIONS = YES;
-				ENABLE_OUTGOING_NETWORK_CONNECTIONS = NO;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = NO;
 				ENABLE_RESOURCE_ACCESS_BLUETOOTH = NO;
@@ -378,9 +391,10 @@
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_INCOMING_NETWORK_CONNECTIONS = YES;
-				ENABLE_OUTGOING_NETWORK_CONNECTIONS = NO;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = NO;
 				ENABLE_RESOURCE_ACCESS_BLUETOOTH = NO;
