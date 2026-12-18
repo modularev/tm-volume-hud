@@ -20,7 +20,7 @@ env:
   PROJECT: tm-osc-hud.xcodeproj
   SCHEME: TM-OSC-HUD
   APP_NAME: TM-OSC-HUD
-  # Keep this name: the nightly.link download in Readme.md depends on it.
+  # Keep this name: the release download link in Readme.md depends on it.
   ARTIFACT_NAME: TM-OSC-HUD-macOS
 
 jobs:

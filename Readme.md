@@ -15,9 +15,9 @@ TM-OSC-HUD runs as a local OSC receiver.
 
 ## Installation
 
-1. Download **TM-OSC-HUD-macOS.zip** from [here](https://nightly.link/modularev/tm-volume-hud/workflows/macos-build/main/TM-OSC-HUD-macOS.zip) (latest build), from [Releases](https://github.com/modularev/tm-volume-hud/releases), or via GitHub [Actions](https://github.com/modularev/tm-volume-hud/actions) (from the Artifacts section). Builds are universal (Apple Silicon and Intel).
-1. Unzip and move `TM-OSC-HUD.app` to `/Applications/`
-2. Run this command in **Terminal**:
+1. Download **[TM-OSC-HUD-macOS.zip](https://github.com/modularev/tm-volume-hud/releases/latest/download/TM-OSC-HUD-macOS.zip)** (latest release). Older versions and release notes are on the [Releases](https://github.com/modularev/tm-volume-hud/releases) page. Builds are universal (Apple Silicon and Intel).
+2. Unzip and move `TM-OSC-HUD.app` to `/Applications/`
+3. Run this command in **Terminal**:
 
 ```bash
 xattr -cr /Applications/TM-OSC-HUD.app
