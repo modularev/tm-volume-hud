@@ -52,8 +52,11 @@ When Main and Speaker B are linked, only the active monitor is shown.
 
 ### Settings
 
-Open **Settings…** from the menu bar icon to change the HUD style, ports and compatibility mode.
-While the settings window is open the HUD stays visible as a live preview, so you can try styles and drag it into place.
+Open **Settings…** from the menu bar icon to change the HUD style, how long it stays on screen, its position (**Move to** a corner or edge, or **Reset** to center it), the ports and the compatibility mode.
+While the settings window is in front the HUD stays visible as a live preview, so you can try styles and drag it into place. The rest of the time clicks pass through the HUD to whatever is underneath.
+If the screen the HUD was placed on is disconnected, it moves to the main screen, and returns once that screen is connected again.
+
+With Global OSC the HUD also shows **DIM** and **MUTE** when you press those buttons (e.g. on the ARC USB).
 
 | Compatibility | TotalMix setting | Shows |
 | --- | --- | --- |
@@ -67,3 +70,13 @@ The status line in the settings shows which protocol TotalMix is actually sendin
 | --------------------- | --------------------------- |
 | ![pro](img/pro.png)   | ![classic](img/classic.png) |
 | ![dark](img/dark.png) | ![light](img/light.png)     |
+
+## Development
+
+Run the tests with **⌘U** in Xcode, or:
+
+```bash
+xcodebuild test -project tm-osc-hud.xcodeproj -scheme TM-OSC-HUD -destination 'platform=macOS'
+```
+
+The HUD window tests open a real panel for a few seconds.

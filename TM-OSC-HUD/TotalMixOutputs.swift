@@ -1,6 +1,6 @@
 import Foundation
 
-/// A volume change on a TotalMix hardware output that the HUD should display.
+/// A change on a TotalMix hardware output that the HUD should display: a fader move, or Mute/Dim switching.
 struct OutputVolumeChange: Equatable {
     let index: Int
     let label: String
@@ -8,6 +8,9 @@ struct OutputVolumeChange: Equatable {
 
     /// True when this output is the monitor that currently drives the main speakers.
     let isActiveMonitor: Bool
+    let isMuted: Bool
+    /// Control room Dim; only ever true for the active monitor.
+    let isDimmed: Bool
 
     /// Formats the value the same way classic TotalMix OSC does ("-27.4 dB", "-∞ dB").
     var dbString: String { TotalMixOutputs.format(db: db) }
@@ -22,9 +25,15 @@ struct OutputVolumeChange: Equatable {
 ///                          index of the output assigned to that role, or -1 if unassigned.
 /// - `/controlroom/speakerb` 1 when Speaker B is the active monitor.
 /// - `/controlroom/linkab`   1 when Main and Speaker B volumes are linked (both faders move together).
+/// - `/output/<n>/mute`     1 when the output is muted.
+/// - `/controlroom/dim`     1 while Dim is on. TotalMix also sends the lowered volume of the active monitor,
+///                          just before this message (e.g. -10 → -30 dB with a Dim reduction of -20 dB).
 struct TotalMixOutputs {
     private(set) var names: [Int: String] = [:]
     private(set) var volumes: [Int: Double] = [:]
+    private(set) var mutes: [Int: Bool] = [:]
+    /// nil until TotalMix has sent it, so the initial state doesn't show the HUD.
+    private var dimState: Bool?
     private(set) var mainOut: Int = 0
     private(set) var mainOutB: Int = -1
     private(set) var phones: [Int] = [-1, -1, -1, -1]
@@ -33,6 +42,8 @@ struct TotalMixOutputs {
 
     /// Changes smaller than this are treated as repeats (e.g. values re-sent by `/sendall`).
     private let changeThreshold = 0.05
+
+    var isDimmed: Bool { dimState ?? false }
 
     /// The output index currently feeding the monitors (Main Out or Speaker B).
     var activeMonitorIndex: Int {
@@ -53,8 +64,11 @@ struct TotalMixOutputs {
         guard parts.count >= 2 else { return nil }
 
         if parts[0] == "controlroom" {
+            let wasDimmed = dimState
             applyControlRoom(key: String(parts[1]), value: value)
-            return nil
+            // Dim switched (not the first report): show the monitor it applies to.
+            guard parts[1] == "dim", let wasDimmed, wasDimmed != dimState else { return nil }
+            return change(for: activeMonitorIndex)
         }
 
         guard parts[0] == "output", parts.count == 3, let index = Int(parts[1]) else { return nil }
@@ -63,6 +77,12 @@ struct TotalMixOutputs {
         case "name":
             if let name = value as? String { names[index] = name }
             return nil
+        case "mute":
+            guard let number = Self.number(value) else { return nil }
+            let previous = mutes[index]
+            mutes[index] = number >= 0.5
+            guard let previous, previous != mutes[index] else { return nil }
+            return change(for: index)
         case "volume":
             guard let db = Self.number(value) else { return nil }
             let previous = volumes[index]
@@ -75,11 +95,18 @@ struct TotalMixOutputs {
             if isABLinked, mainOutB >= 0, monitorPair.contains(index), index != activeMonitorIndex {
                 return nil
             }
-            return OutputVolumeChange(index: index, label: label(for: index), db: db,
-                                      isActiveMonitor: index == activeMonitorIndex)
+            return change(for: index)
         default:
             return nil
         }
+    }
+
+    /// The current state of an output for display, or nil if its volume isn't known yet.
+    private func change(for index: Int) -> OutputVolumeChange? {
+        guard let db = volumes[index] else { return nil }
+        let isActive = index == activeMonitorIndex
+        return OutputVolumeChange(index: index, label: label(for: index), db: db, isActiveMonitor: isActive,
+                                  isMuted: mutes[index] ?? false, isDimmed: isActive && isDimmed)
     }
 
     /// True if a volume arrived for an output whose name we haven't received yet.
@@ -124,6 +151,7 @@ struct TotalMixOutputs {
         case "phones4": phones[3] = index
         case "speakerb": isSpeakerBActive = number >= 0.5
         case "linkab": isABLinked = number >= 0.5
+        case "dim": dimState = number >= 0.5
         default: break
         }
     }
@@ -145,5 +173,33 @@ struct TotalMixOutputs {
         let rounded = (db * 10).rounded() / 10
         let sign = rounded > 0 ? "+" : ""
         return sign + String(format: "%.1f dB", rounded == 0 ? 0 : rounded)
+    }
+}
+
+extension TotalMixOutputs {
+    /// The output index of a `/output/<n>/volume` address, or nil for any other address.
+    static func volumeIndex(of address: String) -> Int? {
+        let parts = address.split(separator: "/")
+        guard parts.count == 3, parts[0] == "output", parts[2] == "volume" else { return nil }
+        return Int(parts[1])
+    }
+}
+
+/// Classic (TotalMix FX 1.96) OSC main volume, sent as a string like "-27.4 dB", "+6.0 dB" or "-oo".
+struct LegacyVolume: Equatable {
+    /// Text for the HUD and menu bar, e.g. "-27.4 dB" or "-∞ dB".
+    let display: String
+    /// Level in dB; -100 when off.
+    let db: Double
+
+    /// Returns nil for strings that aren't a volume, so they don't blank the HUD.
+    static func parse(_ raw: String) -> LegacyVolume? {
+        let number = raw.replacingOccurrences(of: "dB", with: "")
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+        if number.hasSuffix("oo") || number.hasSuffix("∞") || number.lowercased() == "-inf" {
+            return LegacyVolume(display: "-∞ dB", db: -100)
+        }
+        guard let db = Double(number), db.isFinite else { return nil }
+        return LegacyVolume(display: "\(number) dB", db: db)
     }
 }

@@ -1,13 +1,12 @@
 import SwiftUI
 
 struct HUDView: View {
-    let dbValue: String
-    let rawValue: Double
-    /// Output label, e.g. "MAIN OUT", "SPEAKER B" or a TotalMix channel name.
-    let label: String
+    let content: HUDContent
     let theme: HUDTheme
-    let port: Int
-    
+
+    /// Muted outputs keep showing their level, faded, so it's clear what you'll hear after unmuting.
+    private var levelOpacity: Double { content.isMuted ? 0.35 : 1 }
+
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 4)
@@ -19,20 +18,21 @@ struct HUDView: View {
                 )
 
             VStack(spacing: 6) {
-                HStack {
+                HStack(spacing: 4) {
                     Text("VOLUME MONITOR")
                         .font(.custom("ShareTechMono-Regular", size: 10))
-                        .foregroundColor(theme == .light ? .black : .white)
+                        .foregroundColor(theme.foreground)
                     Spacer()
-                    Text("PORT: \(String(port))")
-                        .font(.custom("ShareTechMono-Regular", size: 9))
-                        .foregroundColor(theme.foreground.opacity(0.5))
+                    if content.isDimmed { StatusBadge(text: "DIM", color: theme.warning) }
+                    if content.isMuted { StatusBadge(text: "MUTE", color: theme.critical) }
                 }
+                // Fixed height, so a badge appearing doesn't resize the window.
+                .frame(height: 14)
                 .padding(.horizontal, 14)
                 .padding(.top, 10)
 
                 VStack(spacing: 0) {
-                    Text(label)
+                    Text(content.label)
                         .font(.custom("Michroma", size: 12))
                         .tracking(2.0)
                         .foregroundColor(theme.foreground.opacity(0.5))
@@ -41,13 +41,14 @@ struct HUDView: View {
                         .padding(.horizontal, 10)
                         .padding(.top, 6)
                     
-                    Text(dbValue)
+                    Text(content.dbValue)
                         .font(.custom("Michroma", size: 48))
-                        .foregroundColor(theme.foreground)
+                        .foregroundColor(theme.foreground.opacity(levelOpacity))
                         .minimumScaleFactor(0.5)
                         .lineLimit(1)
                     
-                    SegmentedMeterView(rawValue: rawValue, theme: theme)
+                    SegmentedMeterView(rawValue: content.rawValue, theme: theme)
+                        .opacity(levelOpacity)
                         .padding(.top, 6)
                         .padding(.bottom, 12)
                         .padding(.horizontal, 10)
@@ -59,6 +60,21 @@ struct HUDView: View {
                 .padding(.bottom, 8)
             }
         }
+    }
+}
+
+/// Outlined tag in the header, e.g. "DIM" or "MUTE".
+struct StatusBadge: View {
+    let text: String
+    let color: Color
+
+    var body: some View {
+        Text(text)
+            .font(.custom("ShareTechMono-Regular", size: 10))
+            .foregroundColor(color)
+            .padding(.horizontal, 5)
+            .frame(height: 14)
+            .overlay(RoundedRectangle(cornerRadius: 2).stroke(color, lineWidth: 1))
     }
 }
 
@@ -139,4 +155,16 @@ struct SegmentedMeterView: View {
                 .position(x: x, y: 5)
         }
     }
+}
+
+#Preview("Dimmed") {
+    HUDView(content: HUDContent(dbValue: "-30.0 dB", rawValue: -30, label: "MAIN OUT", isDimmed: true),
+            theme: .proOrange)
+        .frame(width: 340, height: 140)
+}
+
+#Preview("Muted") {
+    HUDView(content: HUDContent(dbValue: "-10.0 dB", rawValue: -10, label: "MAIN OUT", isMuted: true),
+            theme: .classicBlue)
+        .frame(width: 340, height: 140)
 }

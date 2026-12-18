@@ -3,8 +3,9 @@ import ServiceManagement
 
 /// Settings window, opened from the menu bar ("Settings…").
 ///
-/// While it's open the HUD stays on screen as a live preview, so style changes are visible
-/// immediately and the HUD can be dragged into place.
+/// While it's the focused window the HUD stays on screen as a live preview, so style changes are
+/// visible immediately and the HUD can be dragged into place. When the window is closed or sent to
+/// the background the HUD fades out normally again.
 struct SettingsView: View {
     @ObservedObject var oscManager: OSCManager
 
@@ -14,13 +15,14 @@ struct SettingsView: View {
     var body: some View {
         Form {
             generalSection
+            hudSection
             connectionSection
             setupSection
         }
         .formStyle(.grouped)
         .frame(width: 460)
         .fixedSize(horizontal: false, vertical: true)
-        .onAppear { oscManager.setHUDPreview(true) }
+        .background(WindowFocusObserver { oscManager.setHUDPreview($0) })
         .onDisappear { oscManager.setHUDPreview(false) }
     }
 
@@ -37,12 +39,48 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.red)
             }
+        }
+    }
 
-            Picker("HUD style", selection: $oscManager.theme) {
+    // MARK: HUD
+
+    private var hudSection: some View {
+        Section {
+            Picker("Style", selection: $oscManager.theme) {
                 ForEach(HUDTheme.allCases) { theme in
                     Text(theme.displayName).tag(theme)
                 }
             }
+
+            LabeledContent("Display time") {
+                HStack {
+                    Slider(value: $oscManager.displayDuration, in: OSCManager.displayDurationRange, step: 0.5)
+                        .frame(width: 160)
+                    Text(String(format: "%.1f s", oscManager.displayDuration))
+                        .monospacedDigit()
+                        .frame(width: 40, alignment: .trailing)
+                }
+            }
+
+            LabeledContent("Position") {
+                HStack {
+                    Menu("Move to") {
+                        ForEach(HUDAnchor.allCases) { anchor in
+                            Button(anchor.displayName) { oscManager.moveHUD(to: anchor) }
+                        }
+                    }
+                    .fixedSize()
+                    Button("Reset") { oscManager.resetHUDPosition() }
+                        .help("Center the HUD on the main screen")
+                }
+            }
+        } header: {
+            Text("HUD")
+        } footer: {
+            Text("While this window is in front the HUD stays visible and can be dragged anywhere. "
+                 + "Otherwise clicks pass through it.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -124,7 +162,11 @@ private struct ConnectionStatusView: View {
     @ObservedObject var oscManager: OSCManager
 
     var body: some View {
-        if let detected = oscManager.detectedProtocol {
+        if let error = oscManager.listenError {
+            Label("Can't listen on port \(String(oscManager.oscPort))", systemImage: "xmark.octagon.fill")
+                .foregroundStyle(.red)
+                .help("\(error)\nAnother app may be using this port. Quit it or choose a different port.")
+        } else if let detected = oscManager.detectedProtocol {
             if detected == oscManager.compatibility {
                 Label("Receiving \(detected.shortName)", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green)
@@ -136,6 +178,55 @@ private struct ConnectionStatusView: View {
         } else {
             Label("Waiting for TotalMix…", systemImage: "antenna.radiowaves.left.and.right")
                 .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Reports whether the window hosting this view is the key (focused) window.
+///
+/// `onAppear`/`onDisappear` aren't reliable for this: the settings window can stay open behind
+/// other windows, which would keep the HUD pinned on screen indefinitely.
+private struct WindowFocusObserver: NSViewRepresentable {
+    let onChange: (Bool) -> Void
+
+    func makeNSView(context: Context) -> ObserverView {
+        let view = ObserverView()
+        view.onChange = onChange
+        return view
+    }
+
+    func updateNSView(_ view: ObserverView, context: Context) {
+        view.onChange = onChange
+    }
+
+    final class ObserverView: NSView {
+        var onChange: ((Bool) -> Void)?
+        private var observers: [NSObjectProtocol] = []
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            observers.forEach(NotificationCenter.default.removeObserver)
+            observers = []
+            guard let window else {
+                onChange?(false)
+                return
+            }
+            let center = NotificationCenter.default
+            let events: [(Notification.Name, Bool)] = [
+                (NSWindow.didBecomeKeyNotification, true),
+                (NSWindow.didResignKeyNotification, false),
+                (NSWindow.willCloseNotification, false),
+            ]
+            for (name, isKey) in events {
+                observers.append(center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.onChange?(isKey) }
+                })
+            }
+            onChange?(window.isKeyWindow)
+        }
+
+        deinit {
+            observers.forEach(NotificationCenter.default.removeObserver)
         }
     }
 }

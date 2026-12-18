@@ -9,6 +9,7 @@ enum DefaultsKeys {
     static let totalMixPort = "TM_OSC_TotalMix_Port"
     static let compatibility = "TM_OSC_Compatibility"
     static let hudFrame = "HUD_Frame"
+    static let displayDuration = "HUD_Display_Duration"
 }
 
 /// Mirrors the "Compatibility" setting of the OSC remote in TotalMix FX.
@@ -95,7 +96,7 @@ class OSCManager: NSObject, ObservableObject {
 
     private var server: OSCUDPServer?
     private let client = OSCUDPClient()
-    private let hud = HUDController()
+    private let hud: HUDController
 
     /// Global OSC (TotalMix FX 2.1+) output state: names, volumes and monitor assignments.
     private var outputs = TotalMixOutputs()
@@ -106,7 +107,7 @@ class OSCManager: NSObject, ObservableObject {
 
     @AppStorage(DefaultsKeys.theme) var theme: HUDTheme = .classicBlue {
         // Re-render right away so a style change is visible while the HUD is open.
-        didSet { hud.update(theme: theme, port: oscPort) }
+        didSet { hud.update(theme: theme) }
     }
     @AppStorage(DefaultsKeys.compatibility) var compatibility: CompatibilityMode = .global {
         didSet { compatibilityChanged() }
@@ -114,15 +115,30 @@ class OSCManager: NSObject, ObservableObject {
     @AppStorage(DefaultsKeys.oscAddress) var oscAddress: String = OSCManager.defaultOSCAddress
     @AppStorage(DefaultsKeys.oscPort) var oscPort: Int = 9001
     @AppStorage(DefaultsKeys.totalMixPort) var totalMixPort: Int = 7001
+    /// Seconds the HUD stays on screen after the last change.
+    @AppStorage(DefaultsKeys.displayDuration) var displayDuration: Double = 2.5 {
+        didSet { hud.timing.display = displayDuration }
+    }
+    static let displayDurationRange: ClosedRange<Double> = 1...6
     @Published var lastDbString: String = "-∞ dB"
 
     /// The protocol TotalMix was last seen sending, to help spot a mismatched compatibility setting.
     @Published private(set) var detectedProtocol: CompatibilityMode?
     @Published private(set) var lastMessageDate: Date?
-    
-    override init() {
+    /// Set when the listening port can't be opened, e.g. because another app already uses it.
+    @Published private(set) var listenError: String?
+
+    init(hud: HUDController = HUDController()) {
+        self.hud = hud
         super.init()
-        setupServer(port: oscPort)
+        hud.timing.display = displayDuration
+        // Unit tests run inside the app; don't take the port from a running copy or talk to TotalMix.
+        if !Self.isRunningTests { setupServer(port: oscPort) }
+    }
+
+    private static var isRunningTests: Bool {
+        let environment = ProcessInfo.processInfo.environment
+        return environment["XCTestConfigurationFilePath"] != nil || environment["XCTestBundlePath"] != nil
     }
 
     // MARK: Settings
@@ -138,7 +154,6 @@ class OSCManager: NSObject, ObservableObject {
         detectedProtocol = nil
         lastMessageDate = nil
         setupServer(port: newPort)
-        hud.update(theme: theme, port: newPort)
     }
 
     func updateTotalMixPort(_ newPort: Int) {
@@ -147,10 +162,14 @@ class OSCManager: NSObject, ObservableObject {
         requestState(force: true)
     }
 
-    /// Keeps the HUD visible as a live preview, e.g. while the settings window is open.
+    /// Keeps the HUD visible as a live preview, e.g. while the settings window is in front.
     func setHUDPreview(_ enabled: Bool) {
         hud.setPinned(enabled)
     }
+
+    func moveHUD(to anchor: HUDAnchor) { hud.move(to: anchor) }
+
+    func resetHUDPosition() { hud.resetPosition() }
 
     nonisolated static func isValidPort(_ port: Int) -> Bool { (1...65535).contains(port) }
 
@@ -183,11 +202,16 @@ class OSCManager: NSObject, ObservableObject {
                 self?.handle(address: address, value: value)
             }
         }
-        try? server?.start()
+        do {
+            try server?.start()
+            listenError = nil
+        } catch {
+            listenError = error.localizedDescription
+        }
         requestState(force: true)
     }
 
-    private func handle(address: String, value: Any?) {
+    func handle(address: String, value: Any?) {
         let isGlobal = TotalMixOutputs.isGlobalAddress(address)
         // Classic addresses start with a page number, e.g. "/1/mastervolume".
         let isLegacy = address.split(separator: "/").first.map { Int($0) != nil } ?? false
@@ -212,6 +236,12 @@ class OSCManager: NSObject, ObservableObject {
 
     /// Global OSC: any output fader change shows the HUD with that output's name.
     private func handleGlobal(address: String, value: Any?) {
+        // TotalMix may have been started after the HUD, so names could still be unknown.
+        // Ask right away instead of waiting for a second fader move (requestState is rate limited).
+        if let index = TotalMixOutputs.volumeIndex(of: address), outputs.isMissingName(for: index) {
+            requestState()
+        }
+
         let change = outputs.apply(address: address, value: value)
 
         // Keep the menu bar showing the active monitor, even for silent state updates.
@@ -222,25 +252,17 @@ class OSCManager: NSObject, ObservableObject {
 
         guard let change else { return }
 
-        // TotalMix may have been started after the HUD, so names could still be unknown.
-        if outputs.isMissingName(for: change.index) { requestState() }
-
-        hud.show(HUDContent(dbValue: change.dbString, rawValue: change.db, label: change.label),
-                 theme: theme, port: oscPort)
+        hud.show(HUDContent(dbValue: change.dbString, rawValue: change.db, label: change.label,
+                            isMuted: change.isMuted, isDimmed: change.isDimmed),
+                 theme: theme)
     }
 
     /// Legacy OSC (TotalMix 1.96 behaviour): only the main volume, sent as a dB string like "-27.4 dB".
     private func handleLegacy(dbString rawString: String) {
-        let dbString = rawString.replacingOccurrences(of: "-oo", with: "-∞ dB")
-        lastDbString = dbString
-
-        let cleanValue = dbString.replacingOccurrences(of: " dB", with: "")
-                                .replacingOccurrences(of: "∞", with: "-100")
-                                .replacingOccurrences(of: "oo", with: "-100")
-
-        let rawValue = Double(cleanValue) ?? -100.0
+        guard let volume = LegacyVolume.parse(rawString) else { return }
+        lastDbString = volume.display
         // The master fader controls whichever speaker set is active.
         let label = isLegacySpeakerBActive ? "SPEAKER B" : "MAIN OUT"
-        hud.show(HUDContent(dbValue: dbString, rawValue: rawValue, label: label), theme: theme, port: oscPort)
+        hud.show(HUDContent(dbValue: volume.display, rawValue: volume.db, label: label), theme: theme)
     }
 }

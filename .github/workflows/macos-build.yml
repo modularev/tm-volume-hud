@@ -53,6 +53,21 @@ jobs:
           echo "marketing=" >> "$GITHUB_OUTPUT"
         fi
 
+    - name: Test
+      run: |
+        set -o pipefail
+        # Unit tests plus HUD window tests (fade-out, pinning, placement); they open a real panel.
+        xcodebuild test \
+          -project "$PROJECT" \
+          -scheme "$SCHEME" \
+          -destination 'platform=macOS,arch=arm64' \
+          -derivedDataPath build-tests \
+          -clonedSourcePackagesDirPath .build/SourcePackages \
+          CODE_SIGN_IDENTITY=- \
+          CODE_SIGN_STYLE=Manual \
+          DEVELOPMENT_TEAM= \
+          -quiet
+
     - name: Build (Release, universal)
       run: |
         set -o pipefail
